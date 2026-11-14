@@ -11,7 +11,7 @@ const sessionInfo = {
   "11/25 AI 龍蝦智能體趨勢班": { title: "11/25（三）AI 龍蝦智能體趨勢班", address: "台中市西屯路二段256巷6號16樓之2｜藍星 AI 辦公室", transit: "14:00-16:00｜捷運文心櫻花站｜停車：逢甲立體停車場" },
   "12/2 剪映 & 數字人實戰班": { title: "12/2（三）剪映 & 數字人實戰班", address: "台中市西屯路二段256巷6號16樓之2｜藍星 AI 辦公室", transit: "14:00-16:00｜捷運文心櫻花站｜停車：逢甲立體停車場" }
 };
-const SCRIPT_VERSION = "2026111401";
+const SCRIPT_VERSION = "2026111402";
 const REGISTRATION_CLOSED = false;
 const PIN_STORAGE_KEY = "blueCourseStaffPin";
 const CHECKIN_STATS_COLLAPSED_KEY = "blueCourseCheckinStatsCollapsed";
@@ -19,6 +19,7 @@ const CHECKIN_STATS_COLLAPSED_KEY = "blueCourseCheckinStatsCollapsed";
 let lastVoice = "";
 let voiceUnlocked = false;
 let rosterData = { registrations: [], checkins: [] };
+let registrationReady = false;
 let lastCheckin = null;
 let checkinStatsExpanded = loadCheckinStatsExpanded();
 
@@ -273,7 +274,17 @@ function toggleCheckinStats() {
   syncCheckinStatsToggle();
 }
 
+function syncRegistrationAvailability(data, fromFallback = false) {
+  registrationReady = !fromFallback && Array.isArray(data?.sessions) &&
+    sessions.every((session) => data.sessions.includes(session));
+  document.querySelector('#registerForm button[type="submit"]').disabled = !registrationReady || REGISTRATION_CLOSED;
+  const notice = document.getElementById("registrationAvailability");
+  notice.hidden = registrationReady;
+  notice.textContent = "新場次報名準備中，請稍後再試。";
+}
+
 function renderRosterData(data, fromFallback = false) {
+  syncRegistrationAvailability(data, fromFallback);
   rosterData = data;
   const stats = document.getElementById("stats");
   const roster = document.getElementById("rosterList");
@@ -333,6 +344,7 @@ async function loadRoster() {
     if (!res.ok) throw new Error("API unavailable");
     renderRosterData(await res.json());
   } catch {
+    syncRegistrationAvailability(null, true);
     try {
       const fallbackRes = await fetch("./roster-fallback.json", { cache: "no-store" });
       if (!fallbackRes.ok) throw new Error("Fallback unavailable");
@@ -433,6 +445,10 @@ document.getElementById("registerForm").addEventListener("submit", async (event)
   const form = event.currentTarget;
   const btn = form.querySelector("button");
   const msg = document.getElementById("registerMessage");
+  if (!registrationReady) {
+    setMessage(msg, false, "新場次報名準備中，請稍後再試。");
+    return;
+  }
   if (REGISTRATION_CLOSED) {
     setMessage(msg, false, "本週密訓暫停新報名，每堂上限 30 人。請洽主辦方確認候補。" );
     return;
@@ -452,7 +468,7 @@ document.getElementById("registerForm").addEventListener("submit", async (event)
   } catch (err) {
     setMessage(msg, false, err.message);
   } finally {
-    btn.disabled = false;
+    btn.disabled = !registrationReady || REGISTRATION_CLOSED;
     btn.textContent = "送出報名";
   }
 });
@@ -627,4 +643,7 @@ document.getElementById("stats").addEventListener("keydown", (event) => {
 
 fillSessionSelects();
 loadRoster();
+window.setInterval(() => {
+  if (!registrationReady && !document.hidden) loadRoster();
+}, 30000);
 

@@ -43,7 +43,8 @@
           <h2>課程報名表</h2>
           <label>場次<select name="session" required></select></label>
           <label>姓名<input name="name" required autocomplete="name" placeholder="請輸入真實姓名"></label>
-          <button type="submit">送出報名</button>
+          <button type="submit" disabled>送出報名</button>
+          <p class="form-hint" id="registrationAvailability" role="status">正在確認報名狀態…</p>
           <p class="form-hint">每堂上限 30 人，額滿為止。</p>
           <p class="message" id="registerMessage" aria-live="polite"></p>
         </form>
@@ -135,6 +136,6 @@
       </section>
     </div>
   </main>
-  <script src="./script.js?v=2026111401"></script>
+  <script src="./script.js?v=2026111402"></script>
 </body>
 </html>
